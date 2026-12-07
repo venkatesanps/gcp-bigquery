@@ -1,0 +1,24 @@
+config {
+  type: "assertion",
+  description: "Reconciliation: the mart's daily totals must equal the staging table's. Any returned row fails the run."
+}
+
+WITH stg AS (
+  SELECT DATE(txn_ts) AS txn_date, ROUND(SUM(amount_usd), 2) AS total_usd
+  FROM ${ref("stg_card_txn")}
+  GROUP BY txn_date
+),
+mart AS (
+  SELECT txn_date, ROUND(SUM(total_usd), 2) AS total_usd
+  FROM ${ref("fct_daily_category")}
+  GROUP BY txn_date
+)
+SELECT
+  COALESCE(stg.txn_date, mart.txn_date) AS txn_date,
+  stg.total_usd                         AS stg_total_usd,
+  mart.total_usd                        AS mart_total_usd
+FROM stg
+FULL OUTER JOIN mart USING (txn_date)
+WHERE stg.total_usd IS NULL
+   OR mart.total_usd IS NULL
+   OR ABS(stg.total_usd - mart.total_usd) > 0.05

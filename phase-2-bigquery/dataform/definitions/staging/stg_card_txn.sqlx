@@ -1,0 +1,41 @@
+config {
+  type: "incremental",
+  schema: "dev_curated",
+  description: "Cleaned card transactions, loaded incrementally. The Dataform version of a Snowflake refiner script.",
+  uniqueKey: ["txn_id"],
+  bigquery: {
+    partitionBy: "DATE(txn_ts)",
+    clusterBy: ["merchant_category", "card_id"],
+    // Limits the MERGE that uniqueKey generates to recent partitions only.
+    updatePartitionFilter: "txn_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 400 DAY)"
+  },
+  columns: {
+    txn_id: "Transaction identifier, unique",
+    amount_usd: "Transaction amount in US dollars, rounded to cents"
+  },
+  assertions: {
+    uniqueKey: ["txn_id"],
+    nonNull: ["txn_id", "card_id", "txn_ts", "amount_usd"],
+    rowConditions: [
+      "amount_usd > 0",
+      "status IN ('APPROVED', 'DECLINED', 'REVERSED')"
+    ]
+  }
+}
+
+SELECT
+  txn_id,
+  card_id,
+  merchant_id,
+  LOWER(TRIM(merchant_category))   AS merchant_category,
+  UPPER(state)                     AS state,
+  ROUND(amount_usd, 2)             AS amount_usd,
+  txn_ts,
+  status,
+  is_fraud,
+  loaded_at
+FROM ${ref("card_txn_flat")}
+
+${when(incremental(),
+  `WHERE loaded_at > (SELECT MAX(loaded_at) FROM ${self()})
+     OR txn_ts > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL ${dataform.projectConfig.vars.lookback_days} DAY)`)}

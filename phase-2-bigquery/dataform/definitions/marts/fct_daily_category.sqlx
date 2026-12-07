@@ -1,0 +1,23 @@
+config {
+  type: "table",
+  schema: "dev_curated",
+  description: "Daily totals by merchant category for dashboards",
+  bigquery: {
+    partitionBy: "txn_date",
+    clusterBy: ["merchant_category"]
+  },
+  assertions: {
+    nonNull: ["txn_date", "merchant_category"],
+    uniqueKey: ["txn_date", "merchant_category"]
+  }
+}
+
+SELECT
+  DATE(txn_ts)                                   AS txn_date,
+  merchant_category,
+  COUNT(*)                                       AS txns,
+  ROUND(SUM(amount_usd), 2)                      AS total_usd,
+  COUNTIF(status = 'DECLINED')                   AS declined_txns,
+  ROUND(SAFE_DIVIDE(COUNTIF(status = 'DECLINED'), COUNT(*)), 4) AS decline_rate
+FROM ${ref("stg_card_txn")}
+GROUP BY txn_date, merchant_category

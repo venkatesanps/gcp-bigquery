@@ -1,0 +1,6 @@
+config {
+  type: "declaration",
+  schema: "dev_raw",
+  name: "card_txn_flat",
+  description: "Raw synthetic card transactions created in lab 2.1"
+}

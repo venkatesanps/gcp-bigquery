@@ -1,0 +1,23 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Dataform
+node_modules/
+.df-credentials.json
+
+# Local data and secrets
+*.json.key
+service-account*.json
+.env
+/tmp/
