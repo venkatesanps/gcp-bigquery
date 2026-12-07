@@ -1,0 +1,4 @@
+project_id = "your-project-id"
+env        = "dev"
+region     = "us-central1"
+my_email   = "you@example.com"

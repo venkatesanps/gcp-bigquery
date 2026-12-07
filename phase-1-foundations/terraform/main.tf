@@ -30,6 +30,9 @@ locals {
     "dataproc.googleapis.com",
     "cloudkms.googleapis.com",
     "dataplex.googleapis.com",
+    "datalineage.googleapis.com", # automatic lineage for BigQuery, Spark and Airflow jobs
+    "dlp.googleapis.com",         # Sensitive Data Protection
+    "logging.googleapis.com",
     "datacatalog.googleapis.com",
     "bigquerydatapolicy.googleapis.com",
     "cloudbuild.googleapis.com",
