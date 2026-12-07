@@ -21,3 +21,8 @@ node_modules/
 service-account*.json
 .env
 /tmp/
+
+# Capstone local runs
+*.db
+landing/
+*.parquet

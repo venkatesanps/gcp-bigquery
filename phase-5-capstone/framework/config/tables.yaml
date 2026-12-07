@@ -1,0 +1,41 @@
+# One file drives the whole migration. Adding a table = adding a block here.
+# ${VAR} values come from environment variables.
+
+project: ${GCP_PROJECT}
+
+source:
+  # sqlite:///legacy.db | postgresql+psycopg://user:pw@host:5432/db | oracle+oracledb://user:pw@host:1521/?service_name=SVC
+  url: ${SOURCE_URL}
+
+landing:
+  # gs://<bucket>/migration for cloud runs, or a local folder such as /tmp/landing for --local runs
+  uri: ${LANDING_URI}
+
+target:
+  location: US
+  raw_dataset: mig_raw          # stage tables, truncated each run
+  curated_dataset: mig_curated  # MERGE targets
+  audit_dataset: mig_audit      # reconciliation results
+
+tables:
+  - name: customers
+    source_table: CUSTOMERS
+    mode: full                    # whole table each run; source deletes are applied
+    primary_key: [customer_id]
+    clustering: [state]
+    recon:
+      sum_columns: [credit_limit]
+      null_check_columns: [email]
+
+  - name: transactions
+    source_table: TRANSACTIONS
+    mode: incremental             # one day per run
+    watermark_column: txn_date    # selects the day at the source
+    partition_column: txn_date    # BigQuery partitioning (same column = target pruning)
+    primary_key: [txn_id]
+    clustering: [customer_id, status]
+    type_overrides:
+      txn_ts: DATETIME            # wall-clock time in the bank's time zone, no offset
+    recon:
+      sum_columns: [amount]
+      tolerance: 0.00
