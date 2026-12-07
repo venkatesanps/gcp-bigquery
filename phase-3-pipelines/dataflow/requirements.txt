@@ -1,0 +1,2 @@
+# Runtime dependencies for the Flex Template container and local runs.
+apache-beam[gcp]>=2.70

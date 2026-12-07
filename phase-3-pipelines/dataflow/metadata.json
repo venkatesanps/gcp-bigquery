@@ -1,0 +1,53 @@
+{
+  "name": "Card transaction pipeline",
+  "description": "Parses card transactions from Pub/Sub (streaming) or GCS JSON lines (batch), writes clean rows, 5-minute category totals and dead letters to BigQuery.",
+  "parameters": [
+    {
+      "name": "mode",
+      "label": "Mode",
+      "helpText": "streaming or batch",
+      "regexes": ["^(streaming|batch)$"]
+    },
+    {
+      "name": "input_subscription",
+      "label": "Pub/Sub subscription",
+      "helpText": "projects/PROJECT/subscriptions/NAME (streaming mode)",
+      "isOptional": true
+    },
+    {
+      "name": "input_files",
+      "label": "Input files",
+      "helpText": "gs://bucket/path/*.jsonl (batch mode)",
+      "isOptional": true
+    },
+    {
+      "name": "output_table",
+      "label": "Clean rows table",
+      "helpText": "PROJECT:DATASET.TABLE"
+    },
+    {
+      "name": "agg_table",
+      "label": "Window totals table",
+      "helpText": "PROJECT:DATASET.TABLE"
+    },
+    {
+      "name": "dead_letter_table",
+      "label": "Dead-letter table",
+      "helpText": "PROJECT:DATASET.TABLE"
+    },
+    {
+      "name": "window_seconds",
+      "label": "Window length in seconds",
+      "helpText": "Default 300",
+      "isOptional": true,
+      "regexes": ["^[0-9]+$"]
+    },
+    {
+      "name": "allowed_lateness_seconds",
+      "label": "Allowed lateness in seconds",
+      "helpText": "Default 600",
+      "isOptional": true,
+      "regexes": ["^[0-9]+$"]
+    }
+  ]
+}

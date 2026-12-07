@@ -24,6 +24,7 @@ locals {
     "storage.googleapis.com",
     "iam.googleapis.com",
     "cloudresourcemanager.googleapis.com",
+    "compute.googleapis.com", # Dataflow workers and Spark batches run on Compute Engine
     "pubsub.googleapis.com",
     "dataflow.googleapis.com",
     "dataproc.googleapis.com",

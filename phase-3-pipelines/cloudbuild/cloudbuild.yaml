@@ -1,0 +1,85 @@
+# CI/CD for Phase 3: test -> build the Flex Template -> publish Spark code -> deploy the DAG.
+#
+# Create a trigger on this GitHub repo (Cloud Build > Triggers > Connect repository),
+# config file: phase-3-pipelines/cloudbuild/cloudbuild.yaml, and set the substitutions.
+# Run manually from the repo root:
+#   gcloud builds submit --config=phase-3-pipelines/cloudbuild/cloudbuild.yaml \
+#     --substitutions=_BUCKET=$PROJECT-dev-raw,_COMPOSER_ENV= .
+#
+# The build's service account needs: Artifact Registry Writer, Storage Object Admin
+# on the bucket, Logs Writer, and (only if _COMPOSER_ENV is set) Environment and
+# Storage Object User on the Composer environment.
+
+substitutions:
+  _REGION: us-central1
+  _BUCKET: your-project-dev-raw
+  _REPO: dataflow-templates
+  _COMPOSER_ENV: ""          # leave empty to skip the DAG deploy step
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  # 1. Unit tests: a failing test stops the deploy.
+  - id: unit-tests
+    name: python:3.12-slim
+    dir: phase-3-pipelines/dataflow
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install --quiet "apache-beam>=2.70" pytest
+        python -m pytest -q tests/
+
+  # 2. Artifact Registry repo for the template image (idempotent).
+  - id: ensure-registry
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        gcloud artifacts repositories describe ${_REPO} --location=${_REGION} >/dev/null 2>&1 || \
+        gcloud artifacts repositories create ${_REPO} --repository-format=docker --location=${_REGION}
+
+  # 3. Build and publish the Flex Template (container image + template spec in GCS).
+  - id: build-flex-template
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    dir: phase-3-pipelines/dataflow
+    entrypoint: gcloud
+    args:
+      - dataflow
+      - flex-template
+      - build
+      - gs://${_BUCKET}/templates/card_txn_pipeline.json
+      - --image-gcr-path=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/card-txn-pipeline:${BUILD_ID}
+      - --sdk-language=PYTHON
+      - --flex-template-base-image=PYTHON3
+      - --metadata-file=metadata.json
+      - --py-path=.
+      - --env=FLEX_TEMPLATE_PYTHON_PY_FILE=card_txn_pipeline.py
+      - --env=FLEX_TEMPLATE_PYTHON_REQUIREMENTS_FILE=requirements.txt
+
+  # 4. Publish the Spark job file.
+  - id: publish-spark
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - storage
+      - cp
+      - phase-3-pipelines/spark/daily_merchant_summary.py
+      - gs://${_BUCKET}/code/daily_merchant_summary.py
+
+  # 5. Deploy the DAG to Composer (skipped when _COMPOSER_ENV is empty).
+  - id: deploy-dag
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        if [ -z "${_COMPOSER_ENV}" ]; then
+          echo "No _COMPOSER_ENV set: skipping DAG deploy."
+          exit 0
+        fi
+        gcloud composer environments storage dags import \
+          --environment=${_COMPOSER_ENV} --location=${_REGION} \
+          --source=phase-3-pipelines/airflow/dags/card_txn_daily.py
